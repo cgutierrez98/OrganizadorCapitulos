@@ -1,26 +1,21 @@
-using System;
-using System.ComponentModel;
-using System.Drawing;
-using System.Windows.Forms;
-
+#nullable enable
 namespace OrganizadorCapitulos.WinForms.UI.Forms
 {
     partial class FolderBrowserForm
     {
-        private System.ComponentModel.IContainer components = null;
+        private System.ComponentModel.IContainer? components = null;
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing && (components != null))
+            if (disposing)
             {
-                components.Dispose();
+                components?.Dispose();
             }
             base.Dispose(disposing);
         }
 
         private void InitializeComponent()
         {
-            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(FolderBrowserForm));
             treeViewFolders = new TreeView();
             btnAceptar = new Button();
             btnCancelar = new Button();
@@ -62,13 +57,11 @@ namespace OrganizadorCapitulos.WinForms.UI.Forms
             btnAceptar.FlatStyle = FlatStyle.Flat;
             btnAceptar.Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold);
             btnAceptar.ForeColor = Color.White;
-            btnAceptar.ImageAlign = ContentAlignment.MiddleLeft;
             btnAceptar.Location = new Point(937, 12);
             btnAceptar.Name = "btnAceptar";
             btnAceptar.Size = new Size(130, 38);
             btnAceptar.TabIndex = 1;
             btnAceptar.Text = "✓ Aceptar";
-            btnAceptar.TextImageRelation = TextImageRelation.ImageBeforeText;
             btnAceptar.UseVisualStyleBackColor = false;
             btnAceptar.Click += BtnAceptar_Click;
             // 
@@ -82,13 +75,11 @@ namespace OrganizadorCapitulos.WinForms.UI.Forms
             btnCancelar.FlatStyle = FlatStyle.Flat;
             btnCancelar.Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold);
             btnCancelar.ForeColor = Color.White;
-            btnCancelar.ImageAlign = ContentAlignment.MiddleLeft;
             btnCancelar.Location = new Point(1077, 12);
             btnCancelar.Name = "btnCancelar";
             btnCancelar.Size = new Size(130, 38);
             btnCancelar.TabIndex = 2;
             btnCancelar.Text = "✕ Cancelar";
-            btnCancelar.TextImageRelation = TextImageRelation.ImageBeforeText;
             btnCancelar.UseVisualStyleBackColor = false;
             btnCancelar.Click += BtnCancelar_Click;
             // 
@@ -132,13 +123,11 @@ namespace OrganizadorCapitulos.WinForms.UI.Forms
             btnExpandAll.FlatStyle = FlatStyle.Flat;
             btnExpandAll.Font = new Font("Segoe UI", 9F);
             btnExpandAll.ForeColor = Color.FromArgb(31, 41, 55);
-            btnExpandAll.ImageAlign = ContentAlignment.MiddleLeft;
             btnExpandAll.Location = new Point(300, 15);
             btnExpandAll.Name = "btnExpandAll";
-            btnExpandAll.Size = new Size(110, 32);
+            btnExpandAll.Size = new Size(125, 32);
             btnExpandAll.TabIndex = 4;
-            btnExpandAll.Text = "▼ Expandir todo";
-            btnExpandAll.TextImageRelation = TextImageRelation.ImageBeforeText;
+            btnExpandAll.Text = "▼ Expandir unidades";
             btnExpandAll.UseVisualStyleBackColor = false;
             btnExpandAll.Click += BtnExpandAll_Click;
             // 
@@ -152,13 +141,11 @@ namespace OrganizadorCapitulos.WinForms.UI.Forms
             btnCollapseAll.FlatStyle = FlatStyle.Flat;
             btnCollapseAll.Font = new Font("Segoe UI", 9F);
             btnCollapseAll.ForeColor = Color.FromArgb(31, 41, 55);
-            btnCollapseAll.ImageAlign = ContentAlignment.MiddleLeft;
-            btnCollapseAll.Location = new Point(425, 15);
+            btnCollapseAll.Location = new Point(435, 15);
             btnCollapseAll.Name = "btnCollapseAll";
-            btnCollapseAll.Size = new Size(110, 32);
+            btnCollapseAll.Size = new Size(115, 32);
             btnCollapseAll.TabIndex = 5;
             btnCollapseAll.Text = "▶ Colapsar todo";
-            btnCollapseAll.TextImageRelation = TextImageRelation.ImageBeforeText;
             btnCollapseAll.UseVisualStyleBackColor = false;
             btnCollapseAll.Click += BtnCollapseAll_Click;
             // 
@@ -170,9 +157,9 @@ namespace OrganizadorCapitulos.WinForms.UI.Forms
             lblStatus.ForeColor = Color.FromArgb(107, 114, 128);
             lblStatus.Location = new Point(20, 22);
             lblStatus.Name = "lblStatus";
-            lblStatus.Size = new Size(136, 15);
+            lblStatus.Size = new Size(155, 17);
             lblStatus.TabIndex = 3;
-            lblStatus.Text = "📁 0 carpetas seleccionadas";
+            lblStatus.Text = "0 carpetas seleccionadas";
             // 
             // FolderBrowserForm
             // 
@@ -180,7 +167,6 @@ namespace OrganizadorCapitulos.WinForms.UI.Forms
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(1227, 868);
             Controls.Add(tableLayoutPanel1);
-            Icon = (Icon)resources.GetObject("$this.Icon");
             MinimumSize = new Size(800, 600);
             Name = "FolderBrowserForm";
             StartPosition = FormStartPosition.CenterParent;
@@ -191,13 +177,13 @@ namespace OrganizadorCapitulos.WinForms.UI.Forms
             ResumeLayout(false);
         }
 
-        private TreeView treeViewFolders;
-        private Button btnAceptar;
-        private Button btnCancelar;
-        private TableLayoutPanel tableLayoutPanel1;
-        private Panel panelButtons;
-        private Label lblStatus;
-        private Button btnExpandAll;
-        private Button btnCollapseAll;
+        private TreeView treeViewFolders = null!;
+        private Button btnAceptar = null!;
+        private Button btnCancelar = null!;
+        private TableLayoutPanel tableLayoutPanel1 = null!;
+        private Panel panelButtons = null!;
+        private Label lblStatus = null!;
+        private Button btnExpandAll = null!;
+        private Button btnCollapseAll = null!;
     }
 }

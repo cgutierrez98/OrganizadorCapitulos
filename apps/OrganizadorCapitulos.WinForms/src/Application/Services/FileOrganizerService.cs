@@ -1,10 +1,5 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Threading.Tasks;
+using OrganizadorCapitulos.Application.Commands;
 using OrganizadorCapitulos.Core.Entities;
-using OrganizadorCapitulos.Core.Interfaces.Observers;
 using OrganizadorCapitulos.Core.Interfaces.Repositories;
 using OrganizadorCapitulos.Core.Interfaces.Strategies;
 
@@ -12,89 +7,129 @@ namespace OrganizadorCapitulos.Application.Services
 {
     public class FileOrganizerService
     {
-        private readonly IFileRepository fileRepository;
-        private readonly IProgressObserver? progressObserver;
+        private readonly IFileRepository _fileRepository;
+        private readonly CommandManager _commandManager;
 
-        public FileOrganizerService(IFileRepository fileRepository, IProgressObserver? progressObserver)
+        public FileOrganizerService(IFileRepository fileRepository, CommandManager commandManager)
         {
-            this.fileRepository = fileRepository;
-            this.progressObserver = progressObserver;
+            _fileRepository = fileRepository;
+            _commandManager = commandManager;
         }
 
-        public async Task<List<string>> LoadVideoFilesAsync(IEnumerable<string> folders)
+        public async Task<List<string>> LoadVideoFilesAsync(
+            IEnumerable<string> folders,
+            IProgress<ProgressReport>? progress = null,
+            CancellationToken cancellationToken = default)
         {
-            progressObserver?.UpdateStatus("Buscando archivos de video...");
-            var files = await fileRepository.GetVideoFilesAsync(folders);
+            progress?.Report(new ProgressReport(0, 1, string.Empty, "Buscando archivos de video..."));
+            IEnumerable<string> files = await _fileRepository.GetVideoFilesAsync(folders, cancellationToken);
             return files.ToList();
         }
 
-        public async Task<string> RenameFileAsync(string sourcePath, ChapterInfo chapterInfo, IRenameStrategy strategy)
+        public string PreviewRename(string sourcePath, ChapterInfo chapterInfo, IRenameStrategy strategy)
         {
+            ArgumentNullException.ThrowIfNull(chapterInfo);
+            ArgumentNullException.ThrowIfNull(strategy);
+            return strategy.GetNewFileName(Path.GetFileName(sourcePath), chapterInfo);
+        }
+
+        public async Task<string> RenameFileAsync(
+            string sourcePath,
+            ChapterInfo chapterInfo,
+            IRenameStrategy strategy,
+            CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (!chapterInfo.IsValid())
             {
-                throw new ArgumentException("La información del capítulo no es válida");
+                throw new ArgumentException("La información del capítulo no es válida", nameof(chapterInfo));
             }
 
-            string extension = Path.GetExtension(sourcePath);
-            string newFileName = chapterInfo.GenerateFileName(extension);
             string? directory = Path.GetDirectoryName(sourcePath);
-            if (string.IsNullOrEmpty(directory)) throw new InvalidOperationException("No se pudo obtener el directorio del archivo.");
+            if (string.IsNullOrEmpty(directory))
+            {
+                throw new InvalidOperationException("No se pudo obtener el directorio del archivo.");
+            }
+
+            string newFileName = strategy.GetNewFileName(Path.GetFileName(sourcePath), chapterInfo);
             string destinationPath = Path.Combine(directory, newFileName);
 
-            if (fileRepository.FileExists(destinationPath))
+            bool isCaseOnlyRename = string.Equals(sourcePath, destinationPath, StringComparison.OrdinalIgnoreCase);
+            if (!isCaseOnlyRename && _fileRepository.FileExists(destinationPath))
             {
                 destinationPath = GetUniqueFilePath(destinationPath);
             }
 
-            await fileRepository.MoveFileAsync(sourcePath, destinationPath);
+            var command = new RenameFileCommand(_fileRepository, sourcePath, destinationPath);
+            await _commandManager.ExecuteCommandAsync(command);
             strategy.UpdateAfterRename(chapterInfo);
 
             return destinationPath;
         }
 
-        public async Task<List<(string oldPath, string newPath)>> MoveFilesAsync(List<string> sourcePaths, string destinationFolder)
+        public async Task<IReadOnlyList<(string OldPath, string NewPath)>> BatchRenameAsync(
+            IReadOnlyList<(string SourcePath, ChapterInfo Info)> items,
+            IRenameStrategy strategy,
+            IProgress<ProgressReport>? progress = null,
+            CancellationToken cancellationToken = default)
         {
-            var movedFiles = new List<(string oldPath, string newPath)>();
-            progressObserver?.UpdateStatus("Moviendo archivos...");
+            var operations = new List<(string SourcePath, string DestinationPath)>(items.Count);
+            var reservedDestinations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            if (!Directory.Exists(destinationFolder))
+            foreach (var (sourcePath, info) in items)
             {
-                Directory.CreateDirectory(destinationFolder);
-            }
+                cancellationToken.ThrowIfCancellationRequested();
 
-            int totalFiles = sourcePaths.Count;
-            int processedFiles = 0;
-
-            foreach (string sourcePath in sourcePaths)
-            {
-                processedFiles++;
-                string fileName = Path.GetFileName(sourcePath);
-                string destinationPath = Path.Combine(destinationFolder, fileName);
-
-                progressObserver?.UpdateProgress(processedFiles, totalFiles, fileName);
-
-                // Ensure we don't overwrite existing files
-                if (fileRepository.FileExists(destinationPath))
+                if (!info.IsValid())
                 {
-                    destinationPath = GetUniqueFilePath(destinationPath);
+                    throw new ArgumentException($"La información del capítulo para '{Path.GetFileName(sourcePath)}' no es válida.");
                 }
 
-                await fileRepository.MoveFileAsync(sourcePath, destinationPath);
-                movedFiles.Add((sourcePath, destinationPath));
+                string? directory = Path.GetDirectoryName(sourcePath);
+                if (string.IsNullOrEmpty(directory))
+                {
+                    throw new InvalidOperationException($"No se pudo obtener el directorio de '{sourcePath}'.");
+                }
+
+                string newFileName = strategy.GetNewFileName(Path.GetFileName(sourcePath), info);
+                string destinationPath = Path.Combine(directory, newFileName);
+
+                bool isSameFile = string.Equals(sourcePath, destinationPath, StringComparison.OrdinalIgnoreCase);
+                if ((!isSameFile && _fileRepository.FileExists(destinationPath)) || reservedDestinations.Contains(destinationPath))
+                {
+                    destinationPath = GetUniqueFilePath(destinationPath, reservedDestinations);
+                }
+
+                reservedDestinations.Add(destinationPath);
+                operations.Add((sourcePath, destinationPath));
             }
 
-            return movedFiles;
+            var batchCommand = new BatchRenameCommand(_fileRepository, operations, progress, cancellationToken);
+            await _commandManager.ExecuteCommandAsync(batchCommand);
+            return batchCommand.AffectedPaths;
         }
 
-        private string GetUniqueFilePath(string fullPath)
+        public async Task<IReadOnlyList<(string OldPath, string NewPath)>> MoveFilesAsync(
+            List<string> sourcePaths,
+            string destinationFolder,
+            IProgress<ProgressReport>? progress = null,
+            CancellationToken cancellationToken = default)
+        {
+            var moveCommand = new MoveFilesCommand(_fileRepository, sourcePaths, destinationFolder, progress, cancellationToken);
+            await _commandManager.ExecuteCommandAsync(moveCommand);
+            return moveCommand.AffectedPaths;
+        }
+
+        private string GetUniqueFilePath(string fullPath, HashSet<string>? reservedPaths = null)
         {
             int count = 1;
-            string directory = Path.GetDirectoryName(fullPath) ?? "";
+            string directory = Path.GetDirectoryName(fullPath) ?? string.Empty;
             string fileNameWithoutExtension = Path.GetFileNameWithoutExtension(fullPath);
             string extension = Path.GetExtension(fullPath);
             string uniquePath = fullPath;
 
-            while (fileRepository.FileExists(uniquePath))
+            while (_fileRepository.FileExists(uniquePath) || (reservedPaths != null && reservedPaths.Contains(uniquePath)))
             {
                 string newFileName = $"{fileNameWithoutExtension} ({count++}){extension}";
                 uniquePath = Path.Combine(directory, newFileName);

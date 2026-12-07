@@ -1,76 +1,80 @@
-using System;
-using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Windows.Forms;
-using OrganizadorCapitulos.Core.Interfaces.Observers;
+using OrganizadorCapitulos.Core.Entities;
 
 namespace OrganizadorCapitulos.WinForms.UI.Forms
 {
-    public partial class ProgressForm : Form, IProgressObserver
+    public partial class ProgressForm : Form
     {
-        // Custom controls for modern progress bar
         private Panel pnlTrack = null!;
         private Panel pnlProgress = null!;
-        private System.Windows.Forms.Timer animationTimer = null!;
-        private float currentWidth = 0;
-        private float targetWidth = 0;
-        private int totalFiles = 1;
+        private System.Windows.Forms.Timer? animationTimer;
+        private CancellationTokenSource? _cancellationTokenSource;
+        private float currentWidth;
+        private float targetWidth;
+
+        public event EventHandler? CancelRequested;
 
         public ProgressForm()
         {
             InitializeComponent();
-            ConfigureModernStyle();
+            ConfigureProgressBar();
         }
 
-        private void ConfigureModernStyle()
+        private void ConfigureProgressBar()
         {
-            // Form Style
-            this.FormBorderStyle = FormBorderStyle.None;
-            this.BackColor = Color.White;
-            this.Size = new Size(500, 160);
-            this.StartPosition = FormStartPosition.CenterScreen;
+            pnlTrack = new Panel
+            {
+                Size = new Size(460, 8),
+                Location = new Point(20, 58),
+                BackColor = Color.FromArgb(243, 244, 246),
+                Parent = this
+            };
 
-            // Add a simple border via padding or painting
-            this.Padding = new Padding(1);
+            pnlProgress = new Panel
+            {
+                Height = 8,
+                Width = 0,
+                Location = new Point(0, 0),
+                BackColor = Color.FromArgb(59, 130, 246),
+                Parent = pnlTrack
+            };
 
-            // Track (Background of progress bar)
-            pnlTrack = new Panel();
-            pnlTrack.Size = new Size(460, 8);
-            pnlTrack.Location = new Point(20, 60);
-            pnlTrack.BackColor = Color.FromArgb(243, 244, 246); // Gray-100
-            pnlTrack.Parent = this;
-
-            // Progress (The actual bar)
-            pnlProgress = new Panel();
-            pnlProgress.Height = 8;
-            pnlProgress.Width = 0;
-            pnlProgress.Location = new Point(0, 0);
-            pnlProgress.BackColor = Color.FromArgb(59, 130, 246); // Blue-500
-            pnlProgress.Parent = pnlTrack;
-
-            // Adjust Labels
-            lblProgress.Location = new Point(20, 20);
-            lblProgress.Font = new Font("Segoe UI", 11, FontStyle.Bold);
-            lblProgress.ForeColor = Color.FromArgb(31, 41, 55); // Gray-800
-
-            lblFile.Location = new Point(20, 80);
-            lblFile.Font = new Font("Segoe UI", 9, FontStyle.Regular);
-            lblFile.ForeColor = Color.FromArgb(107, 114, 128); // Gray-500
-            lblFile.MaximumSize = new Size(460, 40); // Allow multiline if needed
-
-            // Animation Timer
-            animationTimer = new System.Windows.Forms.Timer();
-            animationTimer.Interval = 16; // ~60 FPS
+            animationTimer = new System.Windows.Forms.Timer { Interval = 16 };
             animationTimer.Tick += AnimationTimer_Tick;
             animationTimer.Start();
         }
 
+        public void AttachCancellation(CancellationTokenSource cts)
+        {
+            _cancellationTokenSource = cts;
+            btnCancel.Visible = true;
+            btnCancel.Enabled = true;
+        }
+
+        public IProgress<ProgressReport> CreateProgress()
+        {
+            return new Progress<ProgressReport>(report =>
+            {
+                if (IsDisposed)
+                {
+                    return;
+                }
+
+                if (report.Total > 0)
+                {
+                    UpdateProgress(report.Current, report.Total, report.FileName);
+                }
+                else if (!string.IsNullOrWhiteSpace(report.Status))
+                {
+                    UpdateStatus(report.Status);
+                }
+            });
+        }
+
         private void AnimationTimer_Tick(object? sender, EventArgs e)
         {
-            // Smooth interpolation
             if (Math.Abs(currentWidth - targetWidth) > 0.1f)
             {
-                currentWidth = currentWidth + (targetWidth - currentWidth) * 0.15f;
+                currentWidth += (targetWidth - currentWidth) * 0.15f;
                 pnlProgress.Width = (int)currentWidth;
             }
             else
@@ -82,55 +86,81 @@ namespace OrganizadorCapitulos.WinForms.UI.Forms
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
-            // Draw a subtle border
-            using (Pen p = new Pen(Color.FromArgb(229, 231, 235), 1))
-            {
-                e.Graphics.DrawRectangle(p, 0, 0, this.Width - 1, this.Height - 1);
-            }
+            using var pen = new Pen(Color.FromArgb(229, 231, 235), 1);
+            e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
         }
 
         public void UpdateProgress(int current, int total, string filename)
         {
-            if (this.InvokeRequired)
+            if (IsDisposed)
             {
-                this.Invoke(new Action(() => UpdateProgress(current, total, filename)));
                 return;
             }
 
-            this.totalFiles = total;
+            if (InvokeRequired)
+            {
+                Invoke(() => UpdateProgress(current, total, filename));
+                return;
+            }
 
-            // Calculate target width
-            float percentage = (float)current / total;
-            if (percentage > 1) percentage = 1;
-
+            float percentage = total > 0 ? Math.Clamp((float)current / total, 0f, 1f) : 0f;
             targetWidth = pnlTrack.Width * percentage;
 
             lblProgress.Text = $"Procesando... {Math.Round(percentage * 100)}%";
             lblFile.Text = filename;
 
-            // Force UI refresh for labels
             lblProgress.Update();
             lblFile.Update();
         }
 
         public void UpdateStatus(string status)
         {
-            if (this.InvokeRequired)
+            if (IsDisposed)
             {
-                this.Invoke(new Action(() => UpdateStatus(status)));
                 return;
             }
+
+            if (InvokeRequired)
+            {
+                Invoke(() => UpdateStatus(status));
+                return;
+            }
+
             lblProgress.Text = status;
             lblProgress.Update();
         }
 
-        // Allow dragging the borderless form
+        private void BtnCancel_Click(object? sender, EventArgs e)
+        {
+            btnCancel.Enabled = false;
+            UpdateStatus("Cancelando...");
+            _cancellationTokenSource?.Cancel();
+            CancelRequested?.Invoke(this, EventArgs.Empty);
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            CleanupTimer();
+            base.OnFormClosed(e);
+        }
+
+        private void CleanupTimer()
+        {
+            if (animationTimer != null)
+            {
+                animationTimer.Stop();
+                animationTimer.Tick -= AnimationTimer_Tick;
+                animationTimer.Dispose();
+                animationTimer = null;
+            }
+        }
+
         protected override void WndProc(ref Message m)
         {
             base.WndProc(ref m);
-            if (m.Msg == 0x84) // WM_NCHITTEST
+            if (m.Msg == 0x84)
             {
-                m.Result = (IntPtr)0x2; // HTCAPTION
+                m.Result = (IntPtr)0x2;
             }
         }
     }

@@ -1,82 +1,94 @@
+#nullable enable
 namespace OrganizadorCapitulos.WinForms.UI.Forms
 {
     partial class ProgressForm
     {
-        /// <summary>
-        /// Required designer variable.
-        /// </summary>
-        private System.ComponentModel.IContainer components = null;
+        private System.ComponentModel.IContainer? components = null;
 
-        /// <summary>
-        /// Clean up any resources being used.
-        /// </summary>
-        /// <param name="disposing">true if managed resources should be disposed; otherwise, false.</param>
         protected override void Dispose(bool disposing)
         {
-            if (disposing && (components != null))
+            if (disposing)
             {
-                components.Dispose();
+                CleanupTimer();
+                components?.Dispose();
             }
             base.Dispose(disposing);
         }
 
         #region Windows Form Designer generated code
 
-        /// <summary>
-        /// Required method for Designer support - do not modify
-        /// the contents of this method with the code editor.
-        /// </summary>
         private void InitializeComponent()
         {
-            this.lblProgress = new System.Windows.Forms.Label();
-            this.lblFile = new System.Windows.Forms.Label();
-            this.SuspendLayout();
+            lblProgress = new Label();
+            lblFile = new Label();
+            btnCancel = new Button();
+            SuspendLayout();
             // 
             // lblProgress
             // 
-            this.lblProgress.AutoSize = true;
-            this.lblProgress.Font = new System.Drawing.Font("Segoe UI Semibold", 10F, System.Drawing.FontStyle.Bold);
-            this.lblProgress.ForeColor = System.Drawing.Color.FromArgb(55, 65, 81);
-            this.lblProgress.Location = new System.Drawing.Point(20, 20);
-            this.lblProgress.Name = "lblProgress";
-            this.lblProgress.Size = new System.Drawing.Size(0, 19);
-            this.lblProgress.TabIndex = 1;
+            lblProgress.AutoSize = true;
+            lblProgress.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
+            lblProgress.ForeColor = Color.FromArgb(31, 41, 55);
+            lblProgress.Location = new Point(20, 20);
+            lblProgress.Name = "lblProgress";
+            lblProgress.Size = new Size(110, 20);
+            lblProgress.TabIndex = 1;
+            lblProgress.Text = "Procesando...";
             // 
             // lblFile
             // 
-            this.lblFile.AutoSize = true;
-            this.lblFile.Font = new System.Drawing.Font("Segoe UI", 9F);
-            this.lblFile.ForeColor = System.Drawing.Color.FromArgb(107, 114, 128);
-            this.lblFile.Location = new System.Drawing.Point(20, 95);
-            this.lblFile.MaximumSize = new System.Drawing.Size(460, 0);
-            this.lblFile.Name = "lblFile";
-            this.lblFile.Size = new System.Drawing.Size(0, 15);
-            this.lblFile.TabIndex = 2;
+            lblFile.AutoSize = true;
+            lblFile.Font = new Font("Segoe UI", 9F);
+            lblFile.ForeColor = Color.FromArgb(107, 114, 128);
+            lblFile.Location = new Point(20, 82);
+            lblFile.MaximumSize = new Size(460, 40);
+            lblFile.Name = "lblFile";
+            lblFile.Size = new Size(0, 15);
+            lblFile.TabIndex = 2;
+            // 
+            // btnCancel
+            // 
+            btnCancel.BackColor = Color.FromArgb(239, 68, 68);
+            btnCancel.Cursor = Cursors.Hand;
+            btnCancel.FlatAppearance.BorderSize = 0;
+            btnCancel.FlatStyle = FlatStyle.Flat;
+            btnCancel.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold);
+            btnCancel.ForeColor = Color.White;
+            btnCancel.Location = new Point(385, 130);
+            btnCancel.Name = "btnCancel";
+            btnCancel.Size = new Size(95, 30);
+            btnCancel.TabIndex = 3;
+            btnCancel.Text = "Cancelar";
+            btnCancel.UseVisualStyleBackColor = false;
+            btnCancel.Visible = false;
+            btnCancel.Click += BtnCancel_Click;
             // 
             // ProgressForm
             // 
-            this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
-            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.BackColor = System.Drawing.Color.FromArgb(249, 250, 251);
-            this.ClientSize = new System.Drawing.Size(500, 140);
-            this.Controls.Add(this.lblFile);
-            this.Controls.Add(this.lblProgress);
-            this.Font = new System.Drawing.Font("Segoe UI", 9F);
-            this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
-            this.MaximizeBox = false;
-            this.MinimizeBox = false;
-            this.Name = "ProgressForm";
-            this.ShowIcon = false;
-            this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "⏳ Progreso";
-            this.ResumeLayout(false);
-            this.PerformLayout();
-
+            AutoScaleDimensions = new SizeF(7F, 15F);
+            AutoScaleMode = AutoScaleMode.Font;
+            BackColor = Color.White;
+            ClientSize = new Size(500, 175);
+            Controls.Add(btnCancel);
+            Controls.Add(lblFile);
+            Controls.Add(lblProgress);
+            Font = new Font("Segoe UI", 9F);
+            FormBorderStyle = FormBorderStyle.None;
+            MaximizeBox = false;
+            MinimizeBox = false;
+            Name = "ProgressForm";
+            Padding = new Padding(1);
+            ShowIcon = false;
+            StartPosition = FormStartPosition.CenterScreen;
+            Text = "Progreso";
+            ResumeLayout(false);
+            PerformLayout();
         }
 
         #endregion
 
-        private System.Windows.Forms.Label lblProgress;
-        private System.Windows.Forms.Label lblFile;
+        private Label lblProgress = null!;
+        private Label lblFile = null!;
+        private Button btnCancel = null!;
     }
 }

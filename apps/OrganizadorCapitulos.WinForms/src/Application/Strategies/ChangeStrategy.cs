@@ -7,18 +7,15 @@ namespace OrganizadorCapitulos.Application.Strategies
     {
         public string GetNewFileName(string originalFileName, ChapterInfo info)
         {
-            string extension = System.IO.Path.GetExtension(originalFileName);
+            string extension = Path.GetExtension(originalFileName);
             return info.GenerateFileName(extension);
         }
 
-        public void UpdateAfterRename(ChapterInfo chapterInfo)
+        public void UpdateAfterRename(ChapterInfo info)
         {
-            // No increment logic here
+            // No auto-increment in manual/change mode
         }
 
-        public string GetDescription()
-        {
-            return "Modo Estricto - Usa el número de capítulo detectado o editado manualmente.";
-        }
+        public string GetDescription() => "Cambiar estructura - Mantiene el número de capítulo editado manualmente.";
     }
 }

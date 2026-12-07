@@ -1,27 +1,39 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Windows.Forms;
-
 namespace OrganizadorCapitulos.WinForms.UI.Forms
 {
     public partial class FolderBrowserForm : Form
     {
-        public List<string> SelectedFolders { get; private set; } = new List<string>();
+        private static readonly EnumerationOptions SubdirEnumerationOptions = new()
+        {
+            IgnoreInaccessible = true,
+            AttributesToSkip = FileAttributes.Hidden | FileAttributes.System
+        };
+
+        private bool _isSingleSelectionMode;
+
+        public List<string> SelectedFolders { get; } = [];
+
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-        public bool IsSingleSelectionMode { get; set; } = false;
+        public bool IsSingleSelectionMode
+        {
+            get => _isSingleSelectionMode;
+            set
+            {
+                _isSingleSelectionMode = value;
+                UpdateSelectionStatus();
+            }
+        }
 
         public FolderBrowserForm()
         {
             InitializeComponent();
             InitializeTreeView();
+            UpdateSelectionStatus();
         }
 
         private void InitializeTreeView()
         {
             treeViewFolders.CheckBoxes = true;
 
-            // Agregar unidades lógicas
             foreach (DriveInfo drive in DriveInfo.GetDrives())
             {
                 if (drive.IsReady)
@@ -33,46 +45,64 @@ namespace OrganizadorCapitulos.WinForms.UI.Forms
             }
         }
 
-        private static void LoadSubdirectories(TreeNode parentNode)
+        private void LoadSubdirectories(TreeNode parentNode)
         {
             try
             {
-                string? path = parentNode.Tag as string;
-                if (string.IsNullOrEmpty(path)) return;
+                if (parentNode.Tag is not string path || string.IsNullOrEmpty(path))
+                {
+                    return;
+                }
 
                 parentNode.Nodes.Clear();
-                foreach (string directory in Directory.GetDirectories(path))
+                foreach (string directory in Directory.EnumerateDirectories(path, "*", SubdirEnumerationOptions))
                 {
                     TreeNode dirNode = new(Path.GetFileName(directory)) { Tag = directory };
                     parentNode.Nodes.Add(dirNode);
 
-                    // Agregar nodo ficticio para mostrar el signo +
-                    _ = dirNode.Nodes.Add(new TreeNode("..."));
+                    if (HasAccessibleSubdirectories(directory))
+                    {
+                        dirNode.Nodes.Add(new TreeNode("..."));
+                    }
                 }
             }
             catch (UnauthorizedAccessException)
             {
                 // Ignorar directorios sin acceso
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is IOException or DirectoryNotFoundException)
             {
-                MessageBox.Show($"Error al cargar directorios: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                lblStatus.Text = $"No se pudo leer '{parentNode.Text}': {ex.Message}";
+            }
+        }
+
+        private static bool HasAccessibleSubdirectories(string path)
+        {
+            try
+            {
+                return Directory.EnumerateDirectories(path, "*", SubdirEnumerationOptions).Any();
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or DirectoryNotFoundException)
+            {
+                return false;
             }
         }
 
         private void TreeViewFolders_AfterCheck(object? sender, TreeViewEventArgs e)
         {
-            // Evitar reentrancia si estamos modificando programáticamente
             treeViewFolders.AfterCheck -= TreeViewFolders_AfterCheck;
 
             try
             {
-                if (e.Node == null) return;
+                if (e.Node == null)
+                {
+                    return;
+                }
 
-                if (IsSingleSelectionMode && e.Node.Checked)
+                if (_isSingleSelectionMode && e.Node.Checked)
                 {
                     UncheckOtherNodes(treeViewFolders.Nodes, e.Node);
-                    SelectedFolders.Clear(); // Limpiar selección anterior
+                    SelectedFolders.Clear();
                 }
 
                 string? tag = e.Node.Tag?.ToString();
@@ -80,25 +110,36 @@ namespace OrganizadorCapitulos.WinForms.UI.Forms
                 {
                     if (e.Node.Checked)
                     {
-                        if (!SelectedFolders.Contains(tag))
+                        if (!SelectedFolders.Contains(tag, StringComparer.OrdinalIgnoreCase))
+                        {
                             SelectedFolders.Add(tag);
+                        }
                     }
                     else
                     {
-                        SelectedFolders.Remove(tag);
+                        SelectedFolders.RemoveAll(f => string.Equals(f, tag, StringComparison.OrdinalIgnoreCase));
                     }
                 }
 
-                // Actualizar el contador de carpetas seleccionadas
-                int selectedCount = CountCheckedNodes(treeViewFolders.Nodes);
-                lblStatus.Text = IsSingleSelectionMode
-                    ? (selectedCount > 0 ? "Carpeta seleccionada" : "Ninguna carpeta seleccionada")
-                    : $"{selectedCount} carpetas seleccionadas";
+                UpdateSelectionStatus();
             }
             finally
             {
                 treeViewFolders.AfterCheck += TreeViewFolders_AfterCheck;
             }
+        }
+
+        private void UpdateSelectionStatus()
+        {
+            if (lblStatus == null)
+            {
+                return;
+            }
+
+            int selectedCount = SelectedFolders.Count;
+            lblStatus.Text = _isSingleSelectionMode
+                ? (selectedCount > 0 ? "Carpeta seleccionada" : "Ninguna carpeta seleccionada")
+                : $"{selectedCount} carpetas seleccionadas";
         }
 
         private static void UncheckOtherNodes(TreeNodeCollection nodes, TreeNode current)
@@ -113,7 +154,7 @@ namespace OrganizadorCapitulos.WinForms.UI.Forms
             }
         }
 
-        private void TreeViewFolders_BeforeExpand(object sender, TreeViewCancelEventArgs e)
+        private void TreeViewFolders_BeforeExpand(object? sender, TreeViewCancelEventArgs e)
         {
             if (e.Node != null && e.Node.Nodes.Count == 1 && e.Node.Nodes[0].Text == "...")
             {
@@ -122,7 +163,7 @@ namespace OrganizadorCapitulos.WinForms.UI.Forms
             }
         }
 
-        private void BtnAceptar_Click(object sender, EventArgs e)
+        private void BtnAceptar_Click(object? sender, EventArgs e)
         {
             if (SelectedFolders.Count == 0)
             {
@@ -130,40 +171,31 @@ namespace OrganizadorCapitulos.WinForms.UI.Forms
                 return;
             }
 
-            if (IsSingleSelectionMode && SelectedFolders.Count > 1)
+            if (_isSingleSelectionMode && SelectedFolders.Count > 1)
             {
                 MessageBox.Show("Por favor seleccione solo una carpeta destino.", "Advertencia", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            this.DialogResult = DialogResult.OK;
-            this.Close();
+            DialogResult = DialogResult.OK;
+            Close();
         }
 
-        private void BtnCancelar_Click(object sender, EventArgs e)
+        private void BtnCancelar_Click(object? sender, EventArgs e)
         {
-            this.DialogResult = DialogResult.Cancel;
-            this.Close();
+            DialogResult = DialogResult.Cancel;
+            Close();
         }
 
-        private static int CountCheckedNodes(TreeNodeCollection nodes)
-        {
-            int count = 0;
-            foreach (TreeNode node in nodes)
-            {
-                if (node.Checked)
-                    count++;
-                count += CountCheckedNodes(node.Nodes);
-            }
-            return count;
-        }
-
-        private void BtnExpandAll_Click(object sender, EventArgs e)
+        private void BtnExpandAll_Click(object? sender, EventArgs e)
         {
             treeViewFolders.BeginUpdate();
             try
             {
-                ExpandAllNodes(treeViewFolders.Nodes, true);
+                foreach (TreeNode node in treeViewFolders.Nodes)
+                {
+                    node.Expand();
+                }
             }
             finally
             {
@@ -171,29 +203,16 @@ namespace OrganizadorCapitulos.WinForms.UI.Forms
             }
         }
 
-        private void BtnCollapseAll_Click(object sender, EventArgs e)
+        private void BtnCollapseAll_Click(object? sender, EventArgs e)
         {
             treeViewFolders.BeginUpdate();
             try
             {
-                ExpandAllNodes(treeViewFolders.Nodes, false);
+                treeViewFolders.CollapseAll();
             }
             finally
             {
                 treeViewFolders.EndUpdate();
-            }
-        }
-
-        private static void ExpandAllNodes(TreeNodeCollection nodes, bool expand)
-        {
-            foreach (TreeNode node in nodes)
-            {
-                node.Expand();
-                if (expand)
-                    node.ExpandAll();
-                else
-                    node.Collapse();
-                ExpandAllNodes(node.Nodes, expand);
             }
         }
     }

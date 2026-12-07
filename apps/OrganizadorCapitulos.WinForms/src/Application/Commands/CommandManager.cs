@@ -1,13 +1,11 @@
-using System.Collections.Generic;
-using System.Threading.Tasks;
 using OrganizadorCapitulos.Core.Interfaces.Commands;
 
 namespace OrganizadorCapitulos.Application.Commands
 {
     public class CommandManager
     {
-        private readonly Stack<IFileOperationCommand> _undoStack = new Stack<IFileOperationCommand>();
-        private readonly Stack<IFileOperationCommand> _redoStack = new Stack<IFileOperationCommand>();
+        private readonly Stack<IFileOperationCommand> _undoStack = new();
+        private readonly Stack<IFileOperationCommand> _redoStack = new();
 
         public bool CanUndo => _undoStack.Count > 0;
         public bool CanRedo => _redoStack.Count > 0;
@@ -15,26 +13,39 @@ namespace OrganizadorCapitulos.Application.Commands
         public async Task ExecuteCommandAsync(IFileOperationCommand command)
         {
             await command.ExecuteAsync();
-            _undoStack.Push(command);
-            _redoStack.Clear();
+            if (command.CanUndo)
+            {
+                _undoStack.Push(command);
+                _redoStack.Clear();
+            }
         }
 
-        public async Task UndoAsync()
+        public async Task<IFileOperationCommand?> UndoAsync()
         {
-            if (!CanUndo) return;
+            if (!CanUndo)
+            {
+                return null;
+            }
 
-            var command = _undoStack.Pop();
+            IFileOperationCommand command = _undoStack.Peek();
             await command.UndoAsync();
+            _undoStack.Pop();
             _redoStack.Push(command);
+            return command;
         }
 
-        public async Task RedoAsync()
+        public async Task<IFileOperationCommand?> RedoAsync()
         {
-            if (!CanRedo) return;
+            if (!CanRedo)
+            {
+                return null;
+            }
 
-            var command = _redoStack.Pop();
+            IFileOperationCommand command = _redoStack.Peek();
             await command.ExecuteAsync();
+            _redoStack.Pop();
             _undoStack.Push(command);
+            return command;
         }
 
         public void Clear()

@@ -1,5 +1,3 @@
-using System.Threading.Tasks;
-
 namespace OrganizadorCapitulos.Core.Interfaces.Commands
 {
     public interface IFileOperationCommand
@@ -8,5 +6,6 @@ namespace OrganizadorCapitulos.Core.Interfaces.Commands
         Task UndoAsync();
         string Description { get; }
         bool CanUndo { get; }
+        IReadOnlyList<(string OldPath, string NewPath)> AffectedPaths { get; }
     }
 }

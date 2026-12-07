@@ -1,0 +1,47 @@
+name: .NET Desktop
+
+on:
+  push:
+    branches: [ "main", "develop" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        configuration: [Debug, Release]
+
+    runs-on: windows-latest
+
+    env:
+      Solution_Name: organizadorCapitulos.sln
+      Main_Project_Path: apps\OrganizadorCapitulos.WinForms\OrganizadorCapitulos.WinForms.csproj
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Restore
+        run: dotnet restore $env:Solution_Name
+
+      - name: Build
+        run: dotnet build $env:Solution_Name --configuration $env:Configuration --no-restore
+
+      - name: Test
+        run: dotnet test $env:Solution_Name --configuration $env:Configuration --no-build --verbosity normal
+
+      - name: Publish
+        run: dotnet publish $env:Main_Project_Path --configuration $env:Configuration --no-restore --output ./publish/$env:Configuration
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: OrganizadorCapitulos-${{ matrix.configuration }}
+          path: ./publish/${{ matrix.configuration }}
